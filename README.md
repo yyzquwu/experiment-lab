@@ -1,29 +1,23 @@
-# experiment-lab
+# Experiment Lab
 
-This repo started as a small A/B testing toolkit and turned into a place for testing the parts of experimentation work that are easy to gloss over when the numbers look good.
+Would I ship a search change that lifted click-through rate by 6.5%? In the [search experiment](reports/case_4_search_ctr.md), I’d hold it. Bounce rate climbed from 11.09% to 12.59%, and the largest gain in click-through rate was among frequent searchers.
 
-- Binary, continuous, and ratio-metric experiment summaries.
-- Sample-size and MDE calculators for binary and continuous outcomes.
-- CUPED adjustment for continuous metrics with pre-period signal.
-- Sanity checks for SRM, missingness, assignment balance, and segment splits.
-- Sequential decision helpers with Bonferroni and O'Brien-Fleming thresholds.
-- Bayesian posterior probability and expected-loss framing for binary outcomes.
-- Real public and synthetic case studies with markdown reports, figures, and a summary memo.
+I built this Python toolkit to work through decisions like that. The search data is synthetic. I used the public Hillstrom email experiment for two other cases so I could compare conversion and spend for the same 64,000 customers.
 
-## Data setup
+## Four experiments
 
-- Real public benchmark: `make demo` downloads and preprocesses the Hillstrom email-marketing experiment into `data/raw/hillstrom_experiment.csv`.
-- Synthetic stress cases: sequential-peeking and ratio-metric examples are still generated locally because public datasets rarely expose those failure modes cleanly.
+| Analysis | Data | What I’d take away |
+| --- | --- | --- |
+| [Email conversion](reports/case_1_hillstrom_conversion.md) | Hillstrom | Pooling both email groups, conversion rose from 0.57% to 1.07%. That works out to about five extra conversions per 1,000 customers. |
+| [Spend per customer](reports/case_2_hillstrom_spend.md) | Hillstrom | After adjusting for prior spend with CUPED, estimated lift was \$0.59 per customer. The bootstrap interval ran from \$0.36 to \$0.81. |
+| [Repeated checks](reports/case_3_sequential_peeking.md) | Synthetic | At the fifth of eight looks, the p-value reached 0.049. It missed both sequential thresholds, so I’d keep running the experiment. |
+| [Search click-through rate](reports/case_4_search_ctr.md) | Synthetic | I’d investigate what happens after a click before rolling this out. The smaller effect among light searchers is a lead for follow-up. |
 
-Run the full workflow with:
+[Decision memo](reports/decision_memo.md) · [Methods](reports/methods_appendix.md) · [Notebook](notebooks/experiment_walkthrough.ipynb) · [Figures](reports/figures/)
 
-```bash
-make demo
-```
+## Rebuild the reports
 
-It writes processed data to `data/raw/`, synthetic stress-case CSVs to `data/synthetic/`, and reports and figures to `reports/`.
-
-## Quickstart
+Run these commands from the repository root with Python 3.11+ and Make in a Unix-like shell.
 
 ```bash
 make setup
@@ -31,41 +25,10 @@ make test
 make demo
 ```
 
-## Input Contract
+`make setup` creates `.venv`. The demo downloads and prepares [Hillstrom](scripts/download_data.py) in `data/raw/` on the first run, generates the two [synthetic cases](scripts/generate_synthetic_data.py) in `data/synthetic/`, and rewrites the reports and figures in `reports/`.
 
-Required columns:
-- `user_id`
-- `variant`
-- `timestamp`
+## Analyze another experiment
 
-Primary metric inputs:
-- binary / continuous case: `outcome`
-- ratio case: `numerator` and `denominator` style columns such as `clicks` and `impressions`
+The case definitions in [scripts/run_demo.py](scripts/run_demo.py) show how to pass a new dataset to [the analysis code](src/exp/report.py). Use one row per user with `user_id`, `variant` (`control` or `treatment`), and `timestamp`. Supply an outcome column for binary or continuous metrics, or both counts for a ratio such as `clicks` over `impressions`. Add a pre-period metric, segment, or guardrail columns when available.
 
-Optional columns:
-- `pre_metric`
-- `segment`
-- guardrails like `support_tickets`, `refund_flag`, `latency_alert`, and `bounce_rate`
-
-Generated artifacts include:
-- `reports/case_1_hillstrom_conversion.md`
-- `reports/case_2_hillstrom_spend.md`
-- `reports/case_3_sequential_peeking.md`
-- `reports/case_4_search_ctr.md`
-- `reports/decision_memo.md`
-- `reports/methods_appendix.md`
-- `reports/figures/`
-- `notebooks/experiment_walkthrough.ipynb`
-
-## Repo structure
-
-- `src/exp/metrics.py`: fixed-horizon estimators and bootstrap uncertainty helpers.
-- `src/exp/power.py`: sample-size and MDE calculations.
-- `src/exp/sequential.py`: sequential thresholds and Bayesian decision helpers.
-- `src/exp/sanity.py`: SRM, missingness, balance, and segment-assignment checks.
-- `src/exp/data.py`: public-data preprocessing helpers.
-- `src/exp/report.py`: reusable analysis layer plus markdown report generation.
-- `scripts/download_data.py`: public benchmark download + preprocessing.
-- `scripts/generate_synthetic_data.py`: deterministic case-study datasets.
-- `scripts/run_demo.py`: end-to-end report and figure generation.
-
+I check [assignment and missing data](src/exp/sanity.py) before reading the [effect estimates](src/exp/metrics.py). The [power calculations](src/exp/power.py) cover sample size and minimum detectable effects. The [decision helpers](src/exp/sequential.py) compare Bonferroni and O’Brien–Fleming thresholds and estimate Bayesian probabilities and expected loss for binary outcomes.
